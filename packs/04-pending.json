@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "id": "pending",
+  "title": "Pod stuck Pending",
+  "category": "Scheduling",
+  "difficulty": "Intermediate",
+  "description": "Resolve an impossible CPU reservation.",
+  "briefing": "The batch processor requests 100 CPU cores, exceeding the dedicated lab cluster’s allocatable capacity. Lower the request to the validated 100m and confirm scheduling.",
+  "hints": [
+    "Describe the Pending pod and find the FailedScheduling event.",
+    "The scheduler considers resource requests. The workload requests 100 CPU cores.",
+    "kubectl set resources deployment/batch-processor -c app --requests=cpu=100m"
+  ],
+  "manifest": "{\n  \"apiVersion\": \"v1\",\n  \"kind\": \"List\",\n  \"items\": [\n    {\n      \"apiVersion\": \"apps/v1\",\n      \"kind\": \"Deployment\",\n      \"metadata\": {\n        \"name\": \"batch-processor\"\n      },\n      \"spec\": {\n        \"replicas\": 1,\n        \"selector\": {\n          \"matchLabels\": {\n            \"app\": \"batch-processor\"\n          }\n        },\n        \"template\": {\n          \"metadata\": {\n            \"labels\": {\n              \"app\": \"batch-processor\"\n            }\n          },\n          \"spec\": {\n            \"automountServiceAccountToken\": false,\n            \"containers\": [\n              {\n                \"name\": \"app\",\n                \"image\": \"busybox:1.36.1\",\n                \"command\": [\n                  \"sh\",\n                  \"-c\",\n                  \"exec sleep 36000\"\n                ],\n                \"resources\": {\n                  \"requests\": {\n                    \"cpu\": \"100\"\n                  }\n                }\n              }\n            ]\n          }\n        }\n      }\n    }\n  ]\n}",
+  "checks": [
+    {
+      "type": "deploymentReady",
+      "name": "batch-processor",
+      "min": 1,
+      "label": "batch-processor deployment reaches desired replicas"
+    },
+    {
+      "type": "fieldEquals",
+      "resource": "deployment",
+      "name": "batch-processor",
+      "path": "spec.template.spec.containers.0.resources.requests.cpu",
+      "equals": "100m",
+      "label": "CPU request reduced to 100m"
+    }
+  ],
+  "symptoms": "The night batch processor remains Pending despite a healthy cluster."
+}

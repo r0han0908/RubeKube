@@ -1,0 +1,62 @@
+{
+  "version": 1,
+  "id": "rollout",
+  "title": "Failed deployment rollout",
+  "category": "Deployments",
+  "difficulty": "Advanced",
+  "description": "Roll back a genuine Deployment revision.",
+  "briefing": "The frontend baseline runs the stable nginx image. KubeLab waits for the healthy baseline, then injects a bad image revision. The approved recovery is to undo the rollout and restore the previous pod template.",
+  "hints": [
+    "kubectl rollout history deployment/frontend and kubectl describe deployment frontend.",
+    "Observe the extra ReplicaSet and failed new pods. Revision 1 is the stable baseline.",
+    "kubectl rollout undo deployment/frontend, then kubectl rollout status deployment/frontend."
+  ],
+  "manifest": "{\n  \"apiVersion\": \"v1\",\n  \"kind\": \"List\",\n  \"items\": [\n    {\n      \"apiVersion\": \"apps/v1\",\n      \"kind\": \"Deployment\",\n      \"metadata\": {\n        \"name\": \"frontend\"\n      },\n      \"spec\": {\n        \"replicas\": 2,\n        \"selector\": {\n          \"matchLabels\": {\n            \"app\": \"frontend\"\n          }\n        },\n        \"template\": {\n          \"metadata\": {\n            \"labels\": {\n              \"app\": \"frontend\"\n            }\n          },\n          \"spec\": {\n            \"automountServiceAccountToken\": false,\n            \"containers\": [\n              {\n                \"name\": \"app\",\n                \"image\": \"nginx:1.27-alpine\",\n                \"ports\": [\n                  {\n                    \"containerPort\": 80\n                  }\n                ]\n              }\n            ]\n          }\n        }\n      }\n    },\n    {\n      \"apiVersion\": \"v1\",\n      \"kind\": \"Service\",\n      \"metadata\": {\n        \"name\": \"frontend\"\n      },\n      \"spec\": {\n        \"selector\": {\n          \"app\": \"frontend\"\n        },\n        \"ports\": [\n          {\n            \"name\": \"http\",\n            \"port\": 80,\n            \"targetPort\": 80\n          }\n        ]\n      }\n    }\n  ]\n}",
+  "checks": [
+    {
+      "type": "deploymentReady",
+      "name": "frontend",
+      "min": 2,
+      "label": "frontend deployment reaches desired replicas"
+    },
+    {
+      "type": "fieldEquals",
+      "resource": "deployment",
+      "name": "frontend",
+      "path": "spec.template.spec.containers.0.image",
+      "equals": "nginx:1.27-alpine",
+      "label": "Stable image restored"
+    },
+    {
+      "type": "serviceEndpoints",
+      "name": "frontend",
+      "min": 1,
+      "label": "frontend service has a ready backend"
+    }
+  ],
+  "waitFor": [
+    "frontend"
+  ],
+  "faults": [
+    {
+      "resource": "deployment",
+      "name": "frontend",
+      "type": "strategic",
+      "patch": {
+        "spec": {
+          "template": {
+            "spec": {
+              "containers": [
+                {
+                  "name": "app",
+                  "image": "nginx:kubelab-broken-release"
+                }
+              ]
+            }
+          }
+        }
+      }
+    }
+  ],
+  "symptoms": "A frontend deployment is stalled. Old replicas remain available, but new replicas are failing."
+}

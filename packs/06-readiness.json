@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "id": "readiness",
+  "title": "Readiness probe failure",
+  "category": "Workloads",
+  "difficulty": "Intermediate",
+  "description": "Restore a real HTTP readiness check.",
+  "briefing": "Gateway runs nginx on port 80, but the readiness probe targets port 8081. Do not remove the probe; fix the HTTP port and confirm the Service is routing.",
+  "hints": [
+    "Look at readiness failures in pod events and describe.",
+    "The web server listens on port 80. Preserve the HTTP GET probe and correct port.",
+    "Edit deployment gateway, set readinessProbe.httpGet.port to 80, and apply."
+  ],
+  "manifest": "{\n  \"apiVersion\": \"v1\",\n  \"kind\": \"List\",\n  \"items\": [\n    {\n      \"apiVersion\": \"apps/v1\",\n      \"kind\": \"Deployment\",\n      \"metadata\": {\n        \"name\": \"gateway\"\n      },\n      \"spec\": {\n        \"replicas\": 1,\n        \"selector\": {\n          \"matchLabels\": {\n            \"app\": \"gateway\"\n          }\n        },\n        \"template\": {\n          \"metadata\": {\n            \"labels\": {\n              \"app\": \"gateway\"\n            }\n          },\n          \"spec\": {\n            \"automountServiceAccountToken\": false,\n            \"containers\": [\n              {\n                \"name\": \"app\",\n                \"image\": \"nginx:1.27-alpine\",\n                \"ports\": [\n                  {\n                    \"containerPort\": 80\n                  }\n                ],\n                \"readinessProbe\": {\n                  \"httpGet\": {\n                    \"path\": \"/\",\n                    \"port\": 8081\n                  },\n                  \"periodSeconds\": 3,\n                  \"timeoutSeconds\": 1\n                }\n              }\n            ]\n          }\n        }\n      }\n    },\n    {\n      \"apiVersion\": \"v1\",\n      \"kind\": \"Service\",\n      \"metadata\": {\n        \"name\": \"gateway\"\n      },\n      \"spec\": {\n        \"selector\": {\n          \"app\": \"gateway\"\n        },\n        \"ports\": [\n          {\n            \"name\": \"http\",\n            \"port\": 80,\n            \"targetPort\": 80\n          }\n        ]\n      }\n    }\n  ]\n}",
+  "checks": [
+    {
+      "type": "deploymentReady",
+      "name": "gateway",
+      "min": 1,
+      "label": "gateway deployment reaches desired replicas"
+    },
+    {
+      "type": "fieldEquals",
+      "resource": "deployment",
+      "name": "gateway",
+      "path": "spec.template.spec.containers.0.readinessProbe.httpGet.port",
+      "equals": 80,
+      "label": "Readiness probe targets port 80"
+    },
+    {
+      "type": "serviceEndpoints",
+      "name": "gateway",
+      "min": 1,
+      "label": "gateway service has a ready backend"
+    }
+  ],
+  "symptoms": "The gateway processes are running but traffic does not reach Ready replicas."
+}

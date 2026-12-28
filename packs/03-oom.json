@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "id": "oom",
+  "title": "OOMKilled worker",
+  "category": "Resources",
+  "difficulty": "Intermediate",
+  "description": "Correct a memory limit that terminates the worker.",
+  "briefing": "The report worker writes a 40 MiB batch into a memory-backed filesystem and sleeps. Its 24Mi memory limit is too small. Give it the approved limit of 128Mi and request of 64Mi.",
+  "hints": [
+    "Look at pod last state and resource limits using describe. The worker allocates 40Mi in /dev/shm.",
+    "The configured memory limit is 24Mi. A tested lab setting is 128Mi limit and 64Mi request.",
+    "kubectl set resources deployment/report-worker -c app --limits=memory=128Mi --requests=memory=64Mi"
+  ],
+  "manifest": "{\n  \"apiVersion\": \"v1\",\n  \"kind\": \"List\",\n  \"items\": [\n    {\n      \"apiVersion\": \"apps/v1\",\n      \"kind\": \"Deployment\",\n      \"metadata\": {\n        \"name\": \"report-worker\"\n      },\n      \"spec\": {\n        \"replicas\": 1,\n        \"selector\": {\n          \"matchLabels\": {\n            \"app\": \"report-worker\"\n          }\n        },\n        \"template\": {\n          \"metadata\": {\n            \"labels\": {\n              \"app\": \"report-worker\"\n            }\n          },\n          \"spec\": {\n            \"automountServiceAccountToken\": false,\n            \"containers\": [\n              {\n                \"name\": \"app\",\n                \"image\": \"busybox:1.36.1\",\n                \"command\": [\n                  \"sh\",\n                  \"-c\",\n                  \"dd if=/dev/zero of=/dev/shm/report-batch bs=1M count=40 && exec sleep 36000\"\n                ],\n                \"resources\": {\n                  \"requests\": {\n                    \"memory\": \"16Mi\"\n                  },\n                  \"limits\": {\n                    \"memory\": \"24Mi\"\n                  }\n                }\n              }\n            ]\n          }\n        }\n      }\n    }\n  ]\n}",
+  "checks": [
+    {
+      "type": "deploymentReady",
+      "name": "report-worker",
+      "min": 1,
+      "label": "report-worker deployment reaches desired replicas"
+    },
+    {
+      "type": "fieldEquals",
+      "resource": "deployment",
+      "name": "report-worker",
+      "path": "spec.template.spec.containers.0.resources.limits.memory",
+      "equals": "128Mi",
+      "label": "Memory limit is 128Mi"
+    },
+    {
+      "type": "fieldEquals",
+      "resource": "deployment",
+      "name": "report-worker",
+      "path": "spec.template.spec.containers.0.resources.requests.memory",
+      "equals": "64Mi",
+      "label": "Memory request is 64Mi"
+    }
+  ],
+  "symptoms": "The report worker is terminated shortly after starting its batch. Jobs are not completing."
+}

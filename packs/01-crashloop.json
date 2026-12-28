@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "id": "crashloop",
+  "title": "CrashLoopBackOff",
+  "category": "Workloads",
+  "difficulty": "Beginner",
+  "description": "Repair a repeatedly crashing application.",
+  "briefing": "The payments API exits during startup when DB_HOST is missing. Restore the dependency configuration and wait for Kubernetes to reconcile the Deployment.",
+  "hints": [
+    "Inspect kubectl logs deployment/payments-api --previous and describe a failing pod.",
+    "The startup script requires DB_HOST=postgres. Use the YAML editor or set env.",
+    "kubectl set env deployment/payments-api DB_HOST=postgres; then check rollout status."
+  ],
+  "manifest": "{\n  \"apiVersion\": \"v1\",\n  \"kind\": \"List\",\n  \"items\": [\n    {\n      \"apiVersion\": \"apps/v1\",\n      \"kind\": \"Deployment\",\n      \"metadata\": {\n        \"name\": \"payments-api\"\n      },\n      \"spec\": {\n        \"replicas\": 1,\n        \"selector\": {\n          \"matchLabels\": {\n            \"app\": \"payments-api\"\n          }\n        },\n        \"template\": {\n          \"metadata\": {\n            \"labels\": {\n              \"app\": \"payments-api\"\n            }\n          },\n          \"spec\": {\n            \"automountServiceAccountToken\": false,\n            \"containers\": [\n              {\n                \"name\": \"app\",\n                \"image\": \"busybox:1.36.1\",\n                \"command\": [\n                  \"sh\",\n                  \"-c\",\n                  \"if [ \\\"$DB_HOST\\\" != postgres ]; then echo \\\"ERROR: DB_HOST must be postgres\\\" >&2; exit 1; fi; echo \\\"payments ready\\\"; exec sleep 36000\"\n                ]\n              }\n            ]\n          }\n        }\n      }\n    }\n  ]\n}",
+  "checks": [
+    {
+      "type": "deploymentReady",
+      "name": "payments-api",
+      "min": 1,
+      "label": "payments-api deployment reaches desired replicas"
+    },
+    {
+      "type": "arrayContains",
+      "resource": "deployment",
+      "name": "payments-api",
+      "path": "spec.template.spec.containers.0.env",
+      "match": {
+        "name": "DB_HOST",
+        "value": "postgres"
+      },
+      "label": "DB_HOST is postgres"
+    }
+  ],
+  "symptoms": "The payments API is unavailable. Pods repeatedly restart after a configuration change."
+}

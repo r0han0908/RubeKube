@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "id": "image",
+  "title": "ImagePullBackOff",
+  "category": "Workloads",
+  "difficulty": "Beginner",
+  "description": "Recover from an invalid image tag.",
+  "briefing": "The shop API uses a nonexistent nginx image tag. The approved stable image is nginx:1.27-alpine. Fix the release and verify that the container actually starts.",
+  "hints": [
+    "Describe the pod and inspect image-pull events.",
+    "Compare the container image field with the approved stable image.",
+    "kubectl set image deployment/shop-api app=nginx:1.27-alpine, or change the image in YAML."
+  ],
+  "manifest": "{\n  \"apiVersion\": \"v1\",\n  \"kind\": \"List\",\n  \"items\": [\n    {\n      \"apiVersion\": \"apps/v1\",\n      \"kind\": \"Deployment\",\n      \"metadata\": {\n        \"name\": \"shop-api\"\n      },\n      \"spec\": {\n        \"replicas\": 1,\n        \"selector\": {\n          \"matchLabels\": {\n            \"app\": \"shop-api\"\n          }\n        },\n        \"template\": {\n          \"metadata\": {\n            \"labels\": {\n              \"app\": \"shop-api\"\n            }\n          },\n          \"spec\": {\n            \"automountServiceAccountToken\": false,\n            \"containers\": [\n              {\n                \"name\": \"app\",\n                \"image\": \"nginx:kubelab-tag-does-not-exist\",\n                \"ports\": [\n                  {\n                    \"containerPort\": 80\n                  }\n                ]\n              }\n            ]\n          }\n        }\n      }\n    },\n    {\n      \"apiVersion\": \"v1\",\n      \"kind\": \"Service\",\n      \"metadata\": {\n        \"name\": \"shop-api\"\n      },\n      \"spec\": {\n        \"selector\": {\n          \"app\": \"shop-api\"\n        },\n        \"ports\": [\n          {\n            \"name\": \"http\",\n            \"port\": 80,\n            \"targetPort\": 80\n          }\n        ]\n      }\n    }\n  ]\n}",
+  "checks": [
+    {
+      "type": "deploymentReady",
+      "name": "shop-api",
+      "min": 1,
+      "label": "shop-api deployment reaches desired replicas"
+    },
+    {
+      "type": "fieldEquals",
+      "resource": "deployment",
+      "name": "shop-api",
+      "path": "spec.template.spec.containers.0.image",
+      "equals": "nginx:1.27-alpine",
+      "label": "Deployment uses approved image"
+    },
+    {
+      "type": "serviceEndpoints",
+      "name": "shop-api",
+      "min": 1,
+      "label": "shop-api service has a ready backend"
+    }
+  ],
+  "symptoms": "The shop API release is stalled. New replicas never start."
+}
