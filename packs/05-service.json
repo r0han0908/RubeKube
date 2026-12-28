@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "id": "service",
+  "title": "Service has no endpoints",
+  "category": "Networking",
+  "difficulty": "Intermediate",
+  "description": "Repair a Service selector mismatch.",
+  "briefing": "Checkout is healthy but its Service still selects app=checkout-old. Restore the selector app=checkout so the Service gets a Ready endpoint.",
+  "hints": [
+    "kubectl get pods --show-labels and kubectl describe svc checkout.",
+    "The selector must match the deployment pod labels.",
+    "Patch with kubectl patch service checkout -p '{\"spec\":{\"selector\":{\"app\":\"checkout\"}}}' or edit the Service YAML."
+  ],
+  "manifest": "{\n  \"apiVersion\": \"v1\",\n  \"kind\": \"List\",\n  \"items\": [\n    {\n      \"apiVersion\": \"apps/v1\",\n      \"kind\": \"Deployment\",\n      \"metadata\": {\n        \"name\": \"checkout\"\n      },\n      \"spec\": {\n        \"replicas\": 1,\n        \"selector\": {\n          \"matchLabels\": {\n            \"app\": \"checkout\"\n          }\n        },\n        \"template\": {\n          \"metadata\": {\n            \"labels\": {\n              \"app\": \"checkout\"\n            }\n          },\n          \"spec\": {\n            \"automountServiceAccountToken\": false,\n            \"containers\": [\n              {\n                \"name\": \"app\",\n                \"image\": \"nginx:1.27-alpine\",\n                \"ports\": [\n                  {\n                    \"containerPort\": 80\n                  }\n                ]\n              }\n            ]\n          }\n        }\n      }\n    },\n    {\n      \"apiVersion\": \"v1\",\n      \"kind\": \"Service\",\n      \"metadata\": {\n        \"name\": \"checkout\"\n      },\n      \"spec\": {\n        \"selector\": {\n          \"app\": \"checkout-old\"\n        },\n        \"ports\": [\n          {\n            \"name\": \"http\",\n            \"port\": 80,\n            \"targetPort\": 80\n          }\n        ]\n      }\n    }\n  ]\n}",
+  "checks": [
+    {
+      "type": "deploymentReady",
+      "name": "checkout",
+      "min": 1,
+      "label": "checkout deployment reaches desired replicas"
+    },
+    {
+      "type": "fieldEquals",
+      "resource": "service",
+      "name": "checkout",
+      "path": "spec.selector.app",
+      "equals": "checkout",
+      "label": "Service selector matches checkout"
+    },
+    {
+      "type": "serviceEndpoints",
+      "name": "checkout",
+      "min": 1,
+      "label": "checkout service has a ready backend"
+    }
+  ],
+  "symptoms": "Checkout workloads seem healthy, but clients cannot connect through the Service."
+}

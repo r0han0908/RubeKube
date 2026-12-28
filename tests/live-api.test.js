@@ -1,0 +1,40 @@
+'use strict';
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const {createServer}=require('../server');
+const {loadPacks,validatePack}=require('../lib/packs');
+const {newNamespace,validNamespace}=require('../lib/cluster');
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+test('live API orchestration with mock Kubernetes adapter: launch, terminal, YAML, checks, reset, cleanup, custom install',async()=>{
+ const log=[];const ps=await loadPacks();
+ const cluster={PROFILE:'kubelab-sre-lab',newNamespace,validNamespace,async status(){return {ready:true,minikube:true,kubectl:true}},async start(write){write('mock starting');return this.status()},async deploy(ns,p,write){assert.ok(validNamespace(ns));log.push(['deploy',ns,p.id]);write('created namespace')},async createTerminalAccess(ns){log.push(['connect',ns]);return {namespace:ns,context:ns,expiresAt:new Date(Date.now()+3600000).toISOString(),kubeconfigPath:'/mock/'+ns+'/kubeconfig.json',commands:{posix:'source /mock/'+ns+'/activate.sh',fish:'set -gx KUBECONFIG /mock/'+ns+'/kubeconfig.json',powershell:'$env:KUBECONFIG = /mock/'+ns+'/kubeconfig.json'}}},async deleteNamespace(ns){log.push(['delete',ns])},async collect(ns){return [{kind:'Deployment',name:'payments-api',namespace:ns,status:'Ready',ready:'1/1'}]},async yaml(ns,k,n){return 'kind: Deployment\nmetadata:\n  name: '+n},async applyManifest(ns,y,m){log.push(['manifest',ns,m,y]);return {code:0,stdout:'accepted',stderr:''}},async learner(ns,args){log.push(['command',ns,args]);return {code:0,stdout:'mock kubectl',stderr:''}},async verify(ns,checks){return checks.map(x=>({label:x.label,pass:true,detail:'mock verified'}))}};
+ const packStore={loadPacks:async()=>ps,installPack:async p=>{validatePack(p);ps.push({...p,source:'Community'});return p}};
+ const server=createServer({cluster,packs:packStore,statePath:null});await server.ready;
+ await new Promise(r=>server.listen(0,'127.0.0.1',r));
+ try{
+ const base='http://127.0.0.1:'+server.address().port;
+ const get=async p=>(await fetch(base+'/api'+p)).json();
+ const initial=await get('/bootstrap');assert.equal(initial.packs.length,10);const token=initial.token;
+ const post=async(p,data,headers={})=>{const r=await fetch(base+'/api'+p,{method:'POST',headers:{'Content-Type':'application/json','X-KubeLab-Token':token,...headers},body:JSON.stringify(data)});return {status:r.status,...await r.json()}};
+ const waitJob=async()=>{for(let i=0;i<100;i++){const s=await get('/status');if(s.job?.state==='succeeded')return s;if(s.job?.state==='failed')throw Error(s.job.error);await sleep(20)}throw Error('timeout')};
+ assert.equal((await post('/lab/start',{id:'crashloop'},{'X-KubeLab-Token':'wrong'})).status,403);
+ assert.equal((await post('/lab/start',{id:'crashloop'},{origin:'https://remote.example'})).status,403);
+ assert.equal((await post('/lab/start',{id:'crashloop'})).status,202);
+ let st=await waitJob();assert.equal(st.lab.id,'crashloop');assert.equal(st.lab.phase,'ready');const ns=st.lab.namespace;assert.equal(st.lab.connection.namespace,ns);assert.ok(st.lab.connection.commands.posix.includes(ns));assert.equal(st.lab.connection.token,undefined);
+ assert.equal((await post('/terminal/connect',{}, {'X-KubeLab-Token':'wrong'})).status,403);
+ assert.equal((await post('/terminal/connect',{})).connection.namespace,ns);
+ assert.equal((await get('/resources')).rows.length,1);
+ assert.equal((await post('/terminal',{command:'kubectl get pods'})).stdout,'mock kubectl');
+ assert.equal((await post('/terminal',{command:'kubectl get pods --context other'})).status,400);
+ assert.equal((await post('/terminal',{command:'kubectl edit deployment/payments-api'})).edit.kind,'deployment');
+ assert.ok((await get('/yaml?kind=deployment&name=payments-api')).yaml.includes('payments-api'));
+ for(const mode of ['validate','diff','apply','replace'])assert.equal((await post('/manifest',{yaml:'kind: ConfigMap',mode})).code,0);
+ assert.equal((await post('/verify',{})).solved,true);
+ assert.equal((await post('/lab/reset',{})).status,202);st=await waitJob();assert.notEqual(st.lab.namespace,ns);assert.equal(st.lab.connection.namespace,st.lab.namespace);assert.notEqual(st.lab.connection.kubeconfigPath,'/mock/'+ns+'/kubeconfig.json');
+ assert.ok(log.some(x=>x[0]==='delete'&&x[1]===ns));
+ assert.equal((await post('/lab/cleanup',{})).status,202);st=await waitJob();assert.equal(st.lab,null);assert.equal((await post('/terminal/connect',{})).status,400);
+ const custom={...ps[0],id:'my-custom-incident'};assert.equal((await post('/packs/install',{pack:custom})).status,200);assert.equal((await get('/packs')).packs.length,11);
+ assert.equal((await fetch(base+'/')).status,200);
+ assert.equal((await fetch(base+'/simulator.html')).status,200);
+ }finally{await new Promise(r=>server.close(r))}
+});

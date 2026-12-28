@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "id": "config",
+  "title": "Stale ConfigMap values",
+  "category": "Configuration",
+  "difficulty": "Intermediate",
+  "description": "Recover from stale configuration in existing pods.",
+  "briefing": "The catalog-api loads INVENTORY_URL from catalog-config using envFrom. The app expects http://inventory:8080; the ConfigMap still references a retired host. Correct the ConfigMap and restart the deployment.",
+  "hints": [
+    "kubectl get configmap catalog-config -o yaml and read startup logs.",
+    "Update INVENTORY_URL to http://inventory:8080. Existing environment variables are not refreshed in running pods.",
+    "Patch the ConfigMap and run kubectl rollout restart deployment/catalog-api."
+  ],
+  "manifest": "{\n  \"apiVersion\": \"v1\",\n  \"kind\": \"List\",\n  \"items\": [\n    {\n      \"apiVersion\": \"v1\",\n      \"kind\": \"ConfigMap\",\n      \"metadata\": {\n        \"name\": \"catalog-config\"\n      },\n      \"data\": {\n        \"INVENTORY_URL\": \"http://inventory-old:8080\"\n      }\n    },\n    {\n      \"apiVersion\": \"apps/v1\",\n      \"kind\": \"Deployment\",\n      \"metadata\": {\n        \"name\": \"catalog-api\"\n      },\n      \"spec\": {\n        \"replicas\": 1,\n        \"selector\": {\n          \"matchLabels\": {\n            \"app\": \"catalog-api\"\n          }\n        },\n        \"template\": {\n          \"metadata\": {\n            \"labels\": {\n              \"app\": \"catalog-api\"\n            }\n          },\n          \"spec\": {\n            \"automountServiceAccountToken\": false,\n            \"containers\": [\n              {\n                \"name\": \"app\",\n                \"image\": \"busybox:1.36.1\",\n                \"command\": [\n                  \"sh\",\n                  \"-c\",\n                  \"if [ \\\"$INVENTORY_URL\\\" != \\\"http://inventory:8080\\\" ]; then echo \\\"ERROR: stale INVENTORY_URL=$INVENTORY_URL\\\"; exit 1; fi; echo catalog-ready; exec sleep 36000\"\n                ],\n                \"envFrom\": [\n                  {\n                    \"configMapRef\": {\n                      \"name\": \"catalog-config\"\n                    }\n                  }\n                ]\n              }\n            ]\n          }\n        }\n      }\n    }\n  ]\n}",
+  "checks": [
+    {
+      "type": "deploymentReady",
+      "name": "catalog-api",
+      "min": 1,
+      "label": "catalog-api deployment reaches desired replicas"
+    },
+    {
+      "type": "fieldEquals",
+      "resource": "configmap",
+      "name": "catalog-config",
+      "path": "data.INVENTORY_URL",
+      "equals": "http://inventory:8080",
+      "label": "ConfigMap points to current inventory"
+    }
+  ],
+  "symptoms": "The catalog application fails shortly after a dependency migration."
+}

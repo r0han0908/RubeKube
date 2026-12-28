@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#0b1018"><title>KubeLab | Kubernetes incident training</title><link rel="stylesheet" href="style.css"></head>
+<body>
+<header class="topbar">
+  <button class="brand" id="homeButton" aria-label="KubeLab scenario library"><span class="brandmark"><svg width="26" height="26" viewBox="0 0 32 32" fill="none"><path d="M16 2.5 28 9.5v13L16 29.5 4 22.5v-13L16 2.5Z" stroke="currentColor" stroke-width="1.8"/><path d="M4.5 9.5 16 16l11.5-6.5M16 16v13M10 6l12 7v7" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><circle cx="16" cy="16" r="2" fill="currentColor"/></svg></span><span>Kube<span class="brandAccent">Lab</span><small>SRE TRAINING</small></span></button>
+  <div class="topcenter"><span class="crumb">Training workspace</span><span class="separator">/</span><span class="topactive" id="topactive">Incident lab</span></div>
+  <div class="topactions"><a href="/" class="secondary">Live Minikube lab</a><span class="environment"><span class="statusdot"></span> Simulated cluster</span><button class="iconbtn" id="helpButton" title="Help"><span class="question">?</span><span class="desktop">Guide</span></button></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+  <div class="sidehead"><div class="eyebrow">YOUR TRAINING</div><div class="side-title">Scenario library <span id="scenarioCount" class="count">10</span></div><div class="side-progress"><div class="progress-label"><span>Overall progress</span><strong id="progressLabel">0 / 10</strong></div><div class="progress-track"><div id="progressFill"></div></div></div></div>
+  <div class="side-filters"><button class="filter active" data-filter="all">All scenarios</button><button class="filter" data-filter="unfinished">To do</button><button class="filter" data-filter="done">Solved</button></div>
+  <nav id="scenarioList" aria-label="Scenarios"></nav>
+  <div class="sidebar-bottom"><button id="libraryButton" class="secondary wide"><span>▦</span> Browse all scenarios</button><div class="side-note"><span class="tinyDot"></span> Safe, isolated sandbox</div></div>
+</aside>
+<main id="main">
+<section id="lab">
+  <div class="labhead"><div><div class="breadcrumb"><button id="backLibrary">Scenarios</button><span> / </span><span id="breadCategory">Workloads</span></div><div class="headline"><h1 id="incidentTitle"></h1><span class="badge" id="incidentDifficulty"></span></div><p id="subtitle"></p></div><button class="secondary" id="resetButton">↻ <span>Reset lab</span></button></div>
+  <section class="summarystrip" aria-label="Incident status"><div class="summarycell incidentmetric"><div class="metric-icon alert">!</div><div><div class="metric-label">Incident status</div><div class="metric-value" id="incidentStatus"></div></div></div><div class="summarycell"><div class="metric-icon blue">◈</div><div><div class="metric-label">Namespace</div><div class="metric-value mono" id="namespace"></div></div></div><div class="summarycell"><div class="metric-icon purple">◷</div><div><div class="metric-label">Elapsed time</div><div class="metric-value mono" id="elapsed">00:00</div></div></div><div class="summarycell"><div class="metric-icon green">✓</div><div><div class="metric-label">Objectives</div><div class="metric-value" id="objectiveCount">0 of 3</div></div></div></section>
+  <div class="workbench">
+    <article class="brief panel"><div class="panel-top"><span class="panel-icon">⚑</span><h2>Incident briefing</h2><span class="severity" id="severity"></span></div>
+    <div class="brief-content"><div class="sectionlabel">THE SITUATION</div><p id="story"></p><div class="alertbox" id="alertbox"><span class="alert-indicator">!</span><div><strong id="alertTitle"></strong><p id="alertDetail"></p></div></div>
+    <div class="sectionlabel objective-heading">YOUR OBJECTIVES <span id="objectiveBadge" class="count">0/3</span></div><div id="objectives"></div>
+    <div class="sectionlabel hint-heading">NEED A NUDGE?</div><button id="hintButton" class="hintbtn"><span class="hint-icon">✧</span><span><strong>Reveal a hint</strong><small id="hintCount">0 of 3 revealed</small></span><span class="plus">+</span></button><div id="hints"></div><div id="successBox" hidden></div></div>
+    </article>
+    <article class="terminal panel"><div class="panel-top terminal-top"><div class="terminal-title"><span class="terminalIcon">›_</span><h2>Cluster terminal</h2></div><div class="terminal-actions"><span class="live"><span class="statusdot"></span> Connected</span><button id="clearButton" title="Clear terminal">Clear</button></div></div>
+    <div class="terminal-context"><span class="dotset"><i></i><i></i><i></i></span><span id="terminalContext">kubectl · sandbox</span><span class="shell-label">bash</span></div>
+    <div class="terminal-output" id="terminalOutput" role="log" aria-live="polite"></div>
+    <form class="commandform" id="commandForm"><span class="prompt">sre@kubelab<span class="white">:</span><span class="blueText">~</span><span class="white">$</span></span><input id="commandInput" placeholder="Enter a kubectl command..." autocapitalize="off" autocomplete="off" spellcheck="false" aria-label="Terminal command"><button class="run" type="submit">Run <span>↵</span></button></form>
+    <div class="quickcommands"><div class="sectionlabel">QUICK COMMANDS <span>click to run</span></div><div id="quickCommands"></div></div>
+    </article>
+  </div>
+  <section class="resources panel"><div class="panel-top"><span class="panel-icon">▤</span><h2>Cluster resources</h2><span class="resource-caption">Reflects simulated cluster state</span></div><div class="resource-scroll"><table><thead><tr><th>Kind</th><th>Name</th><th>Namespace</th><th>Status</th><th>Ready</th><th>Age</th></tr></thead><tbody id="resourceRows"></tbody></table></div></section>
+  <footer><span>KubeLab · Kubernetes practice environment</span><span>Simulated kubectl · No real cluster changes</span></footer>
+</section>
+<section id="library" hidden><div class="library-hero"><div class="eyebrow">PRACTICE LABS</div><h1>Build your SRE instincts.</h1><p>Investigate production-style Kubernetes incidents, run diagnostic commands, fix the root cause, and confirm the recovery.</p><div class="library-stats"><div><strong>10</strong><span>Incidents</span></div><div><strong id="libSolved">0</strong><span>Solved</span></div><div><strong>3</strong><span>Difficulty levels</span></div></div></div><div class="library-toolbar"><h2>Incident scenarios</h2><label><span class="sr-only">Search scenarios</span><input id="searchBox" placeholder="Search scenarios..."></label></div><div id="scenarioCards" class="cards"></div></section>
+</main>
+</div>
+<dialog id="guide"><div class="dialoghead"><h2>How to use KubeLab</h2><button id="closeGuide" class="iconbtn" aria-label="Close guide">✕</button></div><p>Practice troubleshooting in a safe, deterministic simulation of a Kubernetes cluster. Commands never execute on your computer or a real cluster.</p><ol><li><strong>Investigate.</strong> Read the incident, inspect resources, and use <code>kubectl get</code>, <code>describe</code>, <code>logs</code> and events.</li><li><strong>Remediate.</strong> Use the appropriate kubectl mutation for the faulty workload or service. Hints show increasingly specific guidance.</li><li><strong>Verify.</strong> Run a follow-up check after the fix to complete the incident. Your solved scenarios are saved in this browser.</li></ol><h3>Terminal tips</h3><p>Use <code>help</code> for supported commands, ↑ and ↓ for history, and <code>clear</code> to clear output. The simulated terminal supports scenario-specific commands, not a full shell or Kubernetes API.</p><button id="guideDone" class="primary">Start practicing</button></dialog>
+<script src="scenarios.js"></script><script src="engine.js"></script><script src="app.js"></script>
+</body></html>
